@@ -68,11 +68,11 @@
                     <Button Grid.Row="0" Grid.Column="4" Content="↗↗" Command="{Binding DoubleJogNorthEastCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#2B303C" ToolTip="Alt++, Az++" FontSize="9" />
 
                     <!-- Row 1: Single-Arrow Diagonals & North -->
-                    <Button Grid.Row="1" Grid.Column="0" Content="▼◀◀" Command="{Binding JogN1W2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt+, Az--" FontSize="9" />
+                    <Button Grid.Row="1" Grid.Column="0" Content="▲◀◀" Command="{Binding JogN1W2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt+, Az--" FontSize="9" />
                     <Button Grid.Row="1" Grid.Column="1" Content="↖" Command="{Binding JogNorthWestCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt+, Az-" />
                     <Button Grid.Row="1" Grid.Column="2" Content="▲" Command="{Binding JogNorthCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#4B5563" ToolTip="Alt+" />
                     <Button Grid.Row="1" Grid.Column="3" Content="↗" Command="{Binding JogNorthEastCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt+, Az+" />
-                    <Button Grid.Row="1" Grid.Column="4" Content="▼▶▶" Command="{Binding JogN1E2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt+, Az++" FontSize="9" />
+                    <Button Grid.Row="1" Grid.Column="4" Content="▲▶▶" Command="{Binding JogN1E2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt+, Az++" FontSize="9" />
 
                     <!-- Row 2: Double/Single West, Home, Single/Double East -->
                     <Button Grid.Row="2" Grid.Column="0" Content="◀◀" Command="{Binding DoubleJogWestCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#3A4350" ToolTip="Az--" FontSize="9" />
@@ -82,11 +82,11 @@
                     <Button Grid.Row="2" Grid.Column="4" Content="▶▶" Command="{Binding DoubleJogEastCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#3A4350" ToolTip="Az++" FontSize="9" />
 
                     <!-- Row 3: Single-Arrow Diagonals & South -->
-                    <Button Grid.Row="3" Grid.Column="0" Content="▲◀◀" Command="{Binding JogS1W2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt-, Az--" FontSize="9" />
+                    <Button Grid.Row="3" Grid.Column="0" Content="▼◀◀" Command="{Binding JogS1W2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt-, Az--" FontSize="9" />
                     <Button Grid.Row="3" Grid.Column="1" Content="↙" Command="{Binding JogSouthWestCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt-, Az-" />
                     <Button Grid.Row="3" Grid.Column="2" Content="▼" Command="{Binding JogSouthCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#4B5563" ToolTip="Alt-" />
                     <Button Grid.Row="3" Grid.Column="3" Content="↘" Command="{Binding JogSouthEastCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt-, Az+" />
-                    <Button Grid.Row="3" Grid.Column="4" Content="▲▶▶" Command="{Binding JogS1E2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt-, Az++" FontSize="9" />
+                    <Button Grid.Row="3" Grid.Column="4" Content="▼▶▶" Command="{Binding JogS1E2Command}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#374151" ToolTip="Alt-, Az++" FontSize="9" />
 
                     <!-- Row 4: Double-Arrow Diagonals & South -->
                     <Button Grid.Row="4" Grid.Column="0" Content="↙↙" Command="{Binding DoubleJogSouthWestCommand}" IsEnabled="{Binding Radar.CanJog}" Style="{StaticResource ActionBtnStyle}" Background="#2B303C" ToolTip="Alt--, Az--" FontSize="9" />

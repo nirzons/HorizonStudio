@@ -54,6 +54,7 @@ The plugin is designed around four key core capabilities:
 * **Dynamic Pin Dropping:** Drop nodes at your mount's position to build the horizon profile in real-time. Pins are automatically kept sorted by Azimuth.
 * **Point Editing & Deletion:** Select any node to view its coordinates, slew to it, or delete it from the profile.
 * **SkySafari PNG Export:** Save your profile as an equirectangular PNG, rendering your obstructions in 70% semi-transparent dark blue bounded by a solid red line for SkySafari mobile devices.
+* **Stellarium Landscape Export:** Save your profile as a standard `landscape.ini` file containing the Alt-Az polygonal coordinate vertices. This can be copied directly into Stellarium's user landscapes directory for immediate visualization of your local horizon bounds.
 * **Cartes du Ciel (CdC) Compatibility:** Standard `.hrz` profiles can be imported directly into Cartes du Ciel as a local horizon coordinate chart.
 
 ---
@@ -141,6 +142,31 @@ Use this if you have just completed polar alignment in your session and want to 
 4. Click **Apply Polar Sync**.
 5. Review the calculated correction coordinates in the confirmation pop-up.
 6. Click **Yes** to warp the entire profile to match your new polar aligned coordinates.
+
+---
+
+### 4. Exporting to Stellarium
+Horizon Studio allows you to export your custom horizon profile directly into Stellarium as a polygonal landscape.
+
+1. Map your horizon nodes as usual.
+2. Click **Save Horizon Profile**.
+3. Select **Stellarium Landscape (*.ini)** in the file type filter and save the file. By default, this will suggest a name like `CustomHorizon_DATE_TIME_landscape.ini` and automatically generate two files in your target folder: the main configuration file (e.g. `CustomHorizon_DATE_TIME_landscape.ini`) and the matching coordinate file (e.g. `CustomHorizon_DATE_TIME_horizon.txt`).
+4. Install the saved files in Stellarium. **Important:** Stellarium requires the main configuration file inside its folder or ZIP archive to be named exactly `landscape.ini`. If you saved the configuration file under the default name (e.g., `CustomHorizon_20260702_1943_landscape.ini`), you **must** rename it to `landscape.ini`. The coordinate file (e.g., `CustomHorizon_20260702_1943_horizon.txt`) does not need to be renamed as it is automatically linked inside the INI.
+   * **Method A (Recommended - ZIP Import):** This is the easiest method and does not require manually creating any folders.
+     1. Rename your saved configuration file (e.g. `CustomHorizon_20260702_1943_landscape.ini`) to exactly `landscape.ini`.
+     2. Select both `landscape.ini` and the matching coordinate file (e.g. `CustomHorizon_20260702_1943_horizon.txt`) and compress them together into a standard `.zip` archive (e.g., `HorizonStudio.zip`).
+     3. Open Stellarium, press **F4** to open the **Sky and viewing options** window, and go to the **Landscape** tab.
+     4. Click **Add/remove landscapes...** at the bottom.
+     5. Click **Install a new landscape from a ZIP archive** and select your `HorizonStudio.zip` file. Stellarium will automatically create all necessary directories and install the landscape.
+   * **Method B (Manual Install):**
+     1. Open the existing user configuration directory on your system:
+        - **Windows:** Press `Win + R`, type `%APPDATA%\Stellarium` and press Enter.
+        - **macOS:** Navigate to `Library/Application Support/Stellarium` in your user home folder.
+        - **Linux:** Navigate to `~/.stellarium` in your user home folder.
+     2. Create a new folder named `landscapes` inside that directory (since it does not exist by default).
+     3. Inside the `landscapes` folder, create a new subfolder named `HorizonStudio`.
+     4. Copy both the coordinate file (e.g. `CustomHorizon_20260702_1943_horizon.txt`) and your saved configuration file into that `HorizonStudio` folder, ensuring the configuration file is renamed to exactly `landscape.ini`.
+5. In Stellarium's **Landscape** tab (F4), select **Horizon Studio Export** from the list of available landscapes.
 
 ---
 
