@@ -467,7 +467,15 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button Grid.Column="0" Style="{StaticResource ActionBtnStyle}" Content="Save Horizon Profile" Command="{Binding SaveHorizonCommand}" Height="34" Background="#F59E0B" Margin="0,0,4,0" ToolTip="Save pins to .hrz" />
+                    <Button Grid.Column="0" Name="SaveButton" Style="{StaticResource ActionBtnStyle}" Content="Save Horizon Profile" Height="34" Background="#F59E0B" Margin="0,0,4,0" ToolTip="Save pins to different formats" Click="SaveButton_Click">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Save as N.I.N.A. Profile (.hrz)" Command="{Binding SaveHorizonCommand}" CommandParameter="hrz" />
+                                <MenuItem Header="Save as Stellarium Landscape (.ini)" Command="{Binding SaveHorizonCommand}" CommandParameter="ini" />
+                                <MenuItem Header="Save as SkySafari Landscape (.png)" Command="{Binding SaveHorizonCommand}" CommandParameter="png" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                     <Button Grid.Column="1" Style="{StaticResource ActionBtnStyle}" Content="Load Horizon Profile" Command="{Binding LoadHorizonCommand}" Height="34" Background="#10B981" Margin="4,0,0,0" ToolTip="Load .hrz file" />
                 </Grid>
             </StackPanel>

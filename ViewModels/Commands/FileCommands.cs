@@ -22,11 +22,11 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
             _vm = vm ?? throw new ArgumentNullException(nameof(vm));
             _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
 
-            SaveHorizonCommand = new RelayCommand(o => SaveHorizon(), o => !_vm.IsSyncPreparing);
+            SaveHorizonCommand = new RelayCommand(o => SaveHorizon(o as string), o => !_vm.IsSyncPreparing);
             LoadHorizonCommand = new RelayCommand(o => LoadHorizon(), o => !_vm.IsSyncPreparing);
         }
 
-        public void SaveHorizon() {
+        public void SaveHorizon(string format = null) {
             if (_vm.HorizonNodes.Count < 3) {
                 _vm.Log("[Error] Cannot save horizon: You need to drop at least 3 pins.");
                 global::NINA.Core.Utility.Notification.Notification.ShowError("Need at least 3 points to save a horizon.");
@@ -59,12 +59,28 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
 
                 _vm.Log($"[Save] Writing {rawNodes.Count} pinned nodes.");
 
-                string suggestedName = $"CustomHorizon_{DateTime.Now:yyyyMMdd_HHmm}_landscape.ini";
+                string suggestedName;
+                string filter;
+                string defaultExt;
+
+                if (format == "ini") {
+                    suggestedName = $"CustomHorizon_{DateTime.Now:yyyyMMdd_HHmm}_landscape.ini";
+                    filter = "Stellarium Landscape (*.ini)|*.ini";
+                    defaultExt = ".ini";
+                } else if (format == "png") {
+                    suggestedName = $"CustomHorizon_{DateTime.Now:yyyyMMdd_HHmm}.png";
+                    filter = "SkySafari Horizon Image (*.png)|*.png";
+                    defaultExt = ".png";
+                } else {
+                    suggestedName = $"CustomHorizon_{DateTime.Now:yyyyMMdd_HHmm}.hrz";
+                    filter = "N.I.N.A. Horizon Files (*.hrz)|*.hrz|SkySafari Horizon Image (*.png)|*.png|Stellarium Landscape (*.ini)|*.ini|Legacy Horizon Files (*.hrzn)|*.hrzn|CSV Files (*.csv)|*.csv|All Files (*.*)|*.*";
+                    defaultExt = ".hrz";
+                }
 
                 var dialog = new SaveFileDialog {
                     Title = "Save Horizon Profile",
-                    Filter = "N.I.N.A. Horizon Files (*.hrz)|*.hrz|SkySafari Horizon Image (*.png)|*.png|Stellarium Landscape (*.ini)|*.ini|Legacy Horizon Files (*.hrzn)|*.hrzn|CSV Files (*.csv)|*.csv|All Files (*.*)|*.*",
-                    DefaultExt = ".hrz",
+                    Filter = filter,
+                    DefaultExt = defaultExt,
                     FileName = suggestedName
                 };
 
@@ -178,12 +194,18 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 
                 string dir = Path.GetDirectoryName(fileName);
                 string fileNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
+                
+                string iniName;
                 string txtName;
                 if (fileNameWithoutExt.EndsWith("_landscape", StringComparison.OrdinalIgnoreCase)) {
+                    iniName = fileNameWithoutExt + ".ini";
                     txtName = fileNameWithoutExt.Substring(0, fileNameWithoutExt.Length - "_landscape".Length) + "_horizon.txt";
                 } else {
+                    iniName = fileNameWithoutExt + "_landscape.ini";
                     txtName = fileNameWithoutExt + "_horizon.txt";
                 }
+                
+                string finalIniPath = Path.Combine(dir ?? string.Empty, iniName);
                 string horizonPath = Path.Combine(dir ?? string.Empty, txtName);
 
                 var fileLines = new List<string> {
@@ -199,7 +221,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                     "minimal_brightness = 0.15"
                 };
 
-                File.WriteAllLines(fileName, fileLines);
+                File.WriteAllLines(finalIniPath, fileLines);
 
                 var horizonLines = new List<string>();
                 for (int i = 0; i < rawNodes.Count; i++) {
@@ -210,7 +232,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 File.WriteAllLines(horizonPath, horizonLines);
 
                 _vm.Log($"[Save] Successfully exported Stellarium landscape configuration and horizon list to {dir}");
-                global::NINA.Core.Utility.Notification.Notification.ShowSuccess($"Stellarium landscape saved successfully to {Path.GetFileName(fileName)}!");
+                global::NINA.Core.Utility.Notification.Notification.ShowSuccess($"Stellarium landscape saved successfully to {Path.GetFileName(finalIniPath)}!");
             } catch (Exception ex) {
                 _vm.Log($"[Error] Failed to generate Stellarium landscape: {ex.Message}");
                 global::NINA.Core.Utility.Notification.Notification.ShowError($"Failed to generate Stellarium landscape: {ex.Message}");
