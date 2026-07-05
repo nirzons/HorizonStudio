@@ -18,17 +18,23 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
         private readonly Timer _heartbeatTimer;
         private bool _disposed;
 
-        // FIX #1: Dedicated lock to protect _latestTelescopeInfo across the mediator
-        // callback thread and the System.Threading.Timer heartbeat thread.
         private readonly object _telescopeInfoLock = new object();
         private TelescopeInfo _latestTelescopeInfo;
 
+        private readonly object _slewRegistrationLock = new object();
+        private bool _isPluginSlewInFlight;
+        private bool _pluginSlewStarted;
+        private DateTime _pluginSlewRegisteredTime = DateTime.MinValue;
+
+        private HorizontalCoordinates _cachedSunPosition;
+        private DateTime _lastSunPositionCalculationTime = DateTime.MinValue;
+
         private bool _isSolarSafetyAlert;
         private bool _isZenithSafetyAlert;
+        private bool _isHorizonSafetyAlert;
         private string _safetyMessage = "All safety systems nominal.";
 
         public event PropertyChangedEventHandler PropertyChanged;
-        public event EventHandler<string> SafetyLockoutTriggered;
 
         public SafetyManager(IProfileService profileService, ITelescopeMediator telescopeMediator, SettingsManager settingsManager) {
             _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
@@ -38,8 +44,8 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
             // Register for telescope property updates
             _telescopeMediator.RegisterConsumer(this);
 
-            // Start a 1Hz safety monitoring heartbeat
-            _heartbeatTimer = new Timer(SafetyHeartbeat, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+            // Start a 4Hz (250ms) safety monitoring heartbeat
+            _heartbeatTimer = new Timer(SafetyHeartbeat, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(250));
         }
 
         // FIX #1: All writes to _latestTelescopeInfo are now guarded by the lock.
@@ -59,9 +65,22 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
             private set { if (_isZenithSafetyAlert != value) { _isZenithSafetyAlert = value; OnPropertyChanged(); } }
         }
 
+        public bool IsHorizonSafetyAlert {
+            get => _isHorizonSafetyAlert;
+            private set { if (_isHorizonSafetyAlert != value) { _isHorizonSafetyAlert = value; OnPropertyChanged(); } }
+        }
+
         public string SafetyMessage {
             get => _safetyMessage;
             private set { if (_safetyMessage != value) { _safetyMessage = value; OnPropertyChanged(); } }
+        }
+
+        public void RegisterPluginSlew() {
+            lock (_slewRegistrationLock) {
+                _isPluginSlewInFlight = true;
+                _pluginSlewStarted = false;
+                _pluginSlewRegisteredTime = DateTime.UtcNow;
+            }
         }
 
         private void SafetyHeartbeat(object state) {
@@ -84,52 +103,114 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
                 double currentAlt = telescopeInfo.Altitude;
                 double currentAz = telescopeInfo.Azimuth;
 
+                bool isZenithAlert = false;
+                bool isSolarAlert = false;
+                bool isHorizonAlert = false;
+                bool isUtpZone = false;
+
                 // 1. Zenith Proximity Check
-                if (_settingsManager.EnableZenithSafety) {
-                    if (currentAlt > 85.0) {
-                        bool newlyTriggered = !_isZenithSafetyAlert;
-                        IsZenithSafetyAlert = true;
-                        SafetyMessage = $"[SAFETY WARNING] Zenith safety lock active: Altitude is {currentAlt:F2}° (Limit: 85°). Slew blocked.";
-                        if (newlyTriggered) {
-                            SafetyLockoutTriggered?.Invoke(this, "Zenith limit exceeded");
-                            TriggerEmergencyStop();
-                        }
-                        return;
-                    } else {
-                        IsZenithSafetyAlert = false;
-                    }
-                } else {
-                    IsZenithSafetyAlert = false;
+                if (_settingsManager.EnableZenithSafety && currentAlt > 85.0) {
+                    isZenithAlert = true;
                 }
 
                 // 2. Solar Proximity Check
                 var sunCoords = CalculateSunPosition();
+                double angularDistance = 0;
+                double threshold = _settingsManager.SafetyThreshold;
                 if (sunCoords != null) {
-                    double angularDistance = CalculateAngularDistance(currentAlt, currentAz, sunCoords.Alt, sunCoords.Az);
-                    double threshold = _settingsManager.SafetyThreshold;
-
+                    angularDistance = CalculateAngularDistance(currentAlt, currentAz, sunCoords.Alt, sunCoords.Az);
                     if (angularDistance < threshold) {
-                        bool newlyTriggered = !_isSolarSafetyAlert;
-                        IsSolarSafetyAlert = true;
-
-                        if (_settingsManager.EnableSolarSafety) {
-                            SafetyMessage = $"[SAFETY EXCLUSION] Solar Proximity Lock active! Mount points {angularDistance:F2}° from the Sun (Threshold: {threshold}°).";
-                            if (newlyTriggered) {
-                                SafetyLockoutTriggered?.Invoke(this, "Solar proximity detected");
-                                TriggerEmergencyStop();
-                            }
-                        } else {
-                            SafetyMessage = $"⚠ SOLAR ZONE WARNING: Mount points {angularDistance:F2}° from the Sun. Safety Lockout is DISABLED.";
-                        }
-                        return;
-                    } else {
-                        IsSolarSafetyAlert = false;
+                        isSolarAlert = true;
                     }
-                } else {
-                    IsSolarSafetyAlert = false;
                 }
 
-                SafetyMessage = "All safety systems nominal.";
+                // 3. Horizon & UTP Lock Check
+                if (_settingsManager.HorizonLockEnabled) {
+                    double lat = (telescopeInfo.SiteLatitude != 0.0)
+                        ? telescopeInfo.SiteLatitude
+                        : (_profileService?.ActiveProfile?.AstrometrySettings?.Latitude ?? 0.0);
+                    bool isNorthern = lat >= 0.0;
+                    isUtpZone = isNorthern ? (currentAz >= 340.0 || currentAz <= 20.0) : (currentAz >= 160.0 && currentAz <= 200.0);
+                    double minAlt = isUtpZone ? 15.0 : 0.0;
+
+                    if (currentAlt < minAlt) {
+                        isHorizonAlert = true;
+                    }
+                }
+
+                IsZenithSafetyAlert = isZenithAlert;
+                IsSolarSafetyAlert = isSolarAlert;
+                IsHorizonSafetyAlert = isHorizonAlert;
+
+                if (isZenithAlert) {
+                    SafetyMessage = $"[SAFETY WARNING] Zenith zone: Altitude is {currentAlt:F2}° (Limit: 85.0°).";
+                } else if (isSolarAlert) {
+                    if (_settingsManager.EnableSolarSafety) {
+                        SafetyMessage = $"[SAFETY WARNING] Solar Proximity: Mount is {angularDistance:F2}° from the Sun (Threshold: {threshold}°).";
+                    } else {
+                        SafetyMessage = $"⚠ SOLAR ZONE WARNING: Mount is {angularDistance:F2}° from the Sun. Safety Lockout is DISABLED.";
+                    }
+                } else if (isHorizonAlert) {
+                    if (isUtpZone) {
+                        SafetyMessage = $"[SAFETY WARNING] UTP zone: Altitude is {currentAlt:F2}° (Limit: 15.0°).";
+                    } else {
+                        SafetyMessage = $"[SAFETY WARNING] Horizon zone: Altitude is {currentAlt:F2}° (Limit: 0.0°).";
+                    }
+                } else {
+                    SafetyMessage = "All safety systems nominal.";
+                }
+
+                // Active Travel Intercept for Plugin-Initiated Slews
+                bool checkViolation = false;
+                lock (_slewRegistrationLock) {
+                    if (_isPluginSlewInFlight) {
+                        if (telescopeInfo.Slewing) {
+                            _pluginSlewStarted = true;
+                        }
+
+                        // Fallback timeout to prevent getting stuck in-flight forever
+                        double elapsedSeconds = (DateTime.UtcNow - _pluginSlewRegisteredTime).TotalSeconds;
+                        if (elapsedSeconds > 60.0) {
+                            _isPluginSlewInFlight = false;
+                        } else if (_pluginSlewStarted && !telescopeInfo.Slewing) {
+                            // Slew has started and now stopped!
+                            _isPluginSlewInFlight = false;
+                        } else if (_pluginSlewStarted) {
+                            // Slew is actively moving
+                            checkViolation = true;
+                        }
+                    }
+                }
+
+                if (checkViolation) {
+                    bool isViolation = false;
+                    string violationType = string.Empty;
+
+                    if (isZenithAlert && _settingsManager.EnableZenithSafety) {
+                        isViolation = true;
+                        violationType = "Zenith Limit (>85.0°)";
+                    } else if (isSolarAlert && _settingsManager.EnableSolarSafety) {
+                        isViolation = true;
+                        violationType = $"Solar Zone limit ({angularDistance:F2}° from Sun)";
+                    } else if (isHorizonAlert && _settingsManager.HorizonLockEnabled) {
+                        isViolation = true;
+                        violationType = "Horizon/UTP limit";
+                    }
+
+                    if (isViolation) {
+                        lock (_slewRegistrationLock) {
+                            _isPluginSlewInFlight = false;
+                        }
+
+                        try {
+                            _telescopeMediator.StopSlew();
+                            Logger.Error($"[Horizon Studio] Travel Safety Interceptor triggered: Slew stopped due to {violationType}.");
+                            global::NINA.Core.Utility.Notification.Notification.ShowError($"[SAFETY SHUTDOWN] Slew aborted! Mount entered {violationType} during travel.");
+                        } catch (Exception ex) {
+                            Logger.Error($"[Horizon Studio] Travel Safety Interceptor failed to stop mount: {ex.Message}");
+                        }
+                    }
+                }
             } catch (Exception ex) {
                 Logger.Error($"[Horizon Studio] Safety heartbeat failed: {ex.Message}");
             }
@@ -143,7 +224,7 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
 
             // 1. Zenith Check
             if (_settingsManager.EnableZenithSafety && targetAlt > 85.0) {
-                violationReason = $"Target Altitude ({targetAlt:F2}°) exceeds the safety limit of 85.0°.";
+                violationReason = $"Target Altitude ({targetAlt:F2}°) exceeds the safety limit of 85.0°.\nDisable 'Zenith Lock' to bypass.";
                 return false;
             }
 
@@ -154,24 +235,32 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
                     double angularDistance = CalculateAngularDistance(targetAlt, targetAz, sunCoords.Alt, sunCoords.Az);
                     double threshold = _settingsManager.SafetyThreshold;
                     if (angularDistance < threshold) {
-                        violationReason = $"Target slew is {angularDistance:F2}° from the Sun. Safety lockout threshold is {threshold}°.";
+                        violationReason = $"Target slew is {angularDistance:F2}° from the Sun. Safety lockout threshold is {threshold}°.\nDisable 'Solar Safety' to bypass.";
                         return false;
                     }
+                }
+            }
+
+            // 3. Horizon & UTP Lock Check
+            if (_settingsManager.HorizonLockEnabled) {
+                double lat = _telescopeMediator?.GetInfo()?.SiteLatitude ?? _profileService?.ActiveProfile?.AstrometrySettings?.Latitude ?? 0.0;
+                bool isNorthern = lat >= 0.0;
+                bool isUtpZone = isNorthern ? (targetAz >= 340.0 || targetAz <= 20.0) : (targetAz >= 160.0 && targetAz <= 200.0);
+                double minAlt = isUtpZone ? 15.0 : 0.0;
+
+                if (targetAlt < minAlt) {
+                    if (isUtpZone) {
+                        violationReason = $"Target Altitude ({targetAlt:F2}°) is below the polar meridian safety floor of 15.0° (UTP zone).\nDisable 'Horiz. Lock' to bypass.";
+                    } else {
+                        violationReason = $"Target Altitude ({targetAlt:F2}°) is below the horizontal limit of 0.0°.\nDisable 'Horiz. Lock' to bypass.";
+                    }
+                    return false;
                 }
             }
 
             return true;
         }
 
-        private void TriggerEmergencyStop() {
-            try {
-                if (_telescopeMediator != null && _telescopeMediator.GetInfo()?.Connected == true) {
-                    _telescopeMediator.StopSlew();
-                }
-            } catch (Exception ex) {
-                Logger.Error($"[Horizon Studio] Emergency Stop failed: {ex.Message}");
-            }
-        }
 
         private class HorizontalCoordinates {
             public double Alt { get; }
@@ -190,10 +279,13 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
             try {
                 if (_profileService?.ActiveProfile?.AstrometrySettings == null) return null;
 
+                DateTime utcNow = DateTime.UtcNow;
+                if (_cachedSunPosition != null && (utcNow - _lastSunPositionCalculationTime).TotalSeconds < 1.0) {
+                    return _cachedSunPosition;
+                }
+
                 double lat = _profileService.ActiveProfile.AstrometrySettings.Latitude;
                 double lon = _profileService.ActiveProfile.AstrometrySettings.Longitude;
-
-                DateTime utcNow = DateTime.UtcNow;
 
                 // Days since J2000.0 epoch (noon 1 Jan 2000 UTC)
                 double d = (utcNow - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
@@ -241,7 +333,9 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
                 double azRad = Math.Atan2(sinAz, cosAz);
                 double az = (azRad * 180.0 / Math.PI + 360.0) % 360.0;
 
-                return new HorizontalCoordinates(alt, az);
+                _cachedSunPosition = new HorizontalCoordinates(alt, az);
+                _lastSunPositionCalculationTime = utcNow;
+                return _cachedSunPosition;
             } catch {
                 return null;
             }
@@ -265,7 +359,7 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
 
             // FIX #2: Use Timer.Dispose(WaitHandle) to block until any currently-executing
             // SafetyHeartbeat callback has fully completed before we call RemoveConsumer.
-            // This prevents the heartbeat from calling StopSlew() on a half-torn-down object.
+            // This prevents the heartbeat from accessing a half-torn-down object.
             using var callbackDone = new ManualResetEvent(false);
             _heartbeatTimer?.Dispose(callbackDone);
             // Wait up to 2 seconds for the in-flight callback to finish.

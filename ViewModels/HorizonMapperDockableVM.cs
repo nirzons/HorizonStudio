@@ -105,7 +105,6 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
 
             SafetyManager = new SafetyManager(ProfileService, TelescopeMediator, SettingsManager);
             SafetyManager.PropertyChanged += SafetyManager_PropertyChanged;
-            SafetyManager.SafetyLockoutTriggered += SafetyManager_SafetyLockoutTriggered;
 
             _lastIsCameraConnected = IsCameraConnected;
             _lastIsMountConnected = IsMountConnected;
@@ -435,7 +434,6 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
 
             SettingsManager.PropertyChanged -= SettingsManager_PropertyChanged;
             SafetyManager.PropertyChanged -= SafetyManager_PropertyChanged;
-            SafetyManager.SafetyLockoutTriggered -= SafetyManager_SafetyLockoutTriggered;
             WebcamService.StateChanged -= WebcamService_StateChanged;
             try { Camera?.StopMainCamera(); } catch { }
             try { Webcam?.StopWebcam(); } catch { }

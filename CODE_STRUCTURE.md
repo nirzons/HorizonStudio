@@ -139,7 +139,7 @@ Commands are decoupled from ViewModels to keep files clean and modular:
 
 ### 4. Services Layer (`/Services`)
 * **`ThreadHelper`**: Coordinates robust WPF UI thread dispatching. It null-guards `Application.Current` during plugin unload or shutdown cycles and optimizes access by running synchronously if called directly from the UI thread.
-* **`SafetyManager`**: Drives a 1Hz safety timer. Calculates solar coordinates using low-precision Keplerian equations and issues emergency `StopSlew()` commands if zenith limit ($>85^\circ$) or solar lockout thresholds are violated.
+* **`SafetyManager`**: Drives a 1Hz safety heartbeat. Calculates solar coordinates using low-precision Keplerian equations and updates the UI warning messages/alert banners if zenith ($>85.0^\circ$), solar proximity ($<15.0^\circ$), standard horizon ($<0.0^\circ$), or Under-the-Pole (UTP) polar meridian ($<15.0^\circ$ within $\pm20^\circ$ of North/South) limits are violated. Safety blocking is enforced at slew-initiation time via `IsTargetPositionSafe()`. The heartbeat never issues `StopSlew()` or interrupts external movements.
 
 ---
 

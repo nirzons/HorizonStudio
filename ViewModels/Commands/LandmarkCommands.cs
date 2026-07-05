@@ -80,6 +80,12 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
             double targetAlt = _vm.SelectedLandmark.Altitude;
             double targetAz = _vm.SelectedLandmark.Azimuth;
 
+            if (!_vm.SafetyManager.IsTargetPositionSafe(targetAlt, targetAz, out string violation)) {
+                _vm.Log($"[SAFETY BLOCK] Slew to landmark rejected: {violation}");
+                global::NINA.Core.Utility.Notification.Notification.ShowError($"Safety Lockout: {violation}");
+                return;
+            }
+
             try {
                 if (_telescopeMediator.GetInfo()?.Connected == true) {
                     _telescopeMediator.SetTrackingEnabled(false);
@@ -89,13 +95,16 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 _vm.Log($"[Warning] Failed to auto-disable tracking: {ex.Message}");
             }
 
+            string landmarkName = _vm.SelectedLandmark?.Name ?? "Unknown";
+
+            _vm.SafetyManager.RegisterPluginSlew();
             _vm.LastRequestedAlt = targetAlt;
             _vm.LastRequestedAz = targetAz;
             _vm.IsActionSlewing = true;
 
             System.Threading.Tasks.Task.Run(async () => {
                 try {
-                    _vm.Log($"[Landmark Slew] Slewing mount to landmark '{_vm.SelectedLandmark?.Name}' - Alt: {targetAlt:F2}°, Az: {targetAz:F2}°");
+                    _vm.Log($"[Landmark Slew] Slewing mount to landmark '{landmarkName}' - Alt: {targetAlt:F2}°, Az: {targetAz:F2}°");
 
                     double lat = _telescopeMediator.GetInfo()?.SiteLatitude ?? _profileService?.ActiveProfile?.AstrometrySettings?.Latitude ?? 0.0;
                     double lon = _telescopeMediator.GetInfo()?.SiteLongitude ?? _profileService?.ActiveProfile?.AstrometrySettings?.Longitude ?? 0.0;

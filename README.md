@@ -145,6 +145,49 @@ Use this if you have just completed polar alignment in your session and want to 
 
 ---
 
+### 3. Hardware & Safety Settings
+This section of the control panel provides advanced mount integration and safety lockout limits to protect your equipment and improve slew/jogging precision.
+
+> [!IMPORTANT]
+> **Safety Enforcement Behavior:**
+> All active safety blocks (Zenith Lock and Solar Safety) **only apply to movements initiated inside the Horizon Studio plugin** (such as clicking the radar canvas, manual jog buttons, active node slews, or landmark slews). 
+> Any telescope movements commanded **outside the plugin** (e.g., via N.I.N.A. sequence templates, the N.I.N.A. manual slew tab, or external applications like Stellarium) **will not be interrupted or stopped** by the plugin. The plugin's safety monitor will still display warning messages and turn on alert states in the UI to notify you of any proximity violations, but it will never issue a `StopSlew()` command or interfere with external operations.
+
+*   **🔄 EQ Auto-Rotate:**
+    *   **What it does:** Automatically counter-rotates the webcam overlay in real-time as the telescope tracks the sky.
+    *   **Why it is useful:** For equatorial (EQ) mounts, the sky rotates relative to the horizon as the mount tracks. Auto-rotation ensures that the camera feed HUD overlays (the horizon profile and landmark diamonds) align perfectly with the target sky coordinates, regardless of the mount's hour angle or current tracking position.
+*   **Rot. Angle:**
+    *   **What it does:** Displays the calculated field rotation/parallactic angle in degrees.
+*   **Offset Slider:**
+    *   **What it does:** A manual adjustment slider (from -180° to +180°) to align the camera's physical orientation with the telescope's actual field alignment.
+    *   **Why it is useful:** If your webcam is mounted slightly tilted or rotated, this offset aligns the horizontal and vertical axes of the camera feed with the telescope's coordinate system.
+*   **Solar Safety & The Sun Safety Region:**
+    *   **What it is:** The **Sun Safety Region** is a dynamic $15.0^\circ$ exclusion zone around the Sun. The plugin calculates the Sun's position in real-time (once per second) based on your active N.I.N.A. profile's Latitude/Longitude and the PC's current UTC time.
+    *   **What it does:** When **Solar Safety** is enabled, it blocks any manual jog, radar slew, or landmark slew initiated inside the plugin that would point the telescope within $15.0^\circ$ of the Sun. It displays a red warning toast containing the correct bypass instructions (e.g. *Disable 'Solar Safety' to bypass*).
+    *   **Why it is useful:** Protects sensitive camera sensors and telescope optics from direct solar exposure and potential thermal damage during daytime mapping or alignment.
+*   **Zenith Lock:**
+    *   **What it does:** Prevents the plugin from executing any slew or jog to altitudes above $85.0^\circ$. If blocked, it displays a red warning toast with bypass instructions (e.g. *Disable 'Zenith Lock' to bypass*).
+    *   **Why it is useful:** Prevents physical mount collisions, cable wrap-around strain, or meridian/zenith tracking issues that can occur when pointing straight up.
+*   **Horiz. Lock (Horizon Lock & Under-the-Pole Safety Floor):**
+    *   **What it does:** Prevents the plugin from executing any manual jog, radar click slew, active node slew, or landmark slew that violates low-altitude safety thresholds:
+        1. **Polar Meridian / Under-the-Pole (UTP) Zone:** If pointing near the polar meridian (within $\pm 20^\circ$ of North in the Northern hemisphere, or South in the Southern hemisphere), it enforces a safer altitude deck of **$15.0^\circ$** to prevent the RA axis from wrapping $90^\circ$ into a software limit lockout.
+        2. **Standard Zone:** If pointing outside the polar meridian zone, it enforces a standard safety floor of **$0.0^\circ$** (exactly horizontal).
+        If blocked, it displays a red warning toast containing the correct bypass instructions (e.g. *Disable 'Horiz. Lock' to bypass*).
+    *   **Why it is useful:** Acts as a physical safety floor to protect your telescope tube, camera train, filter wheel, and cabling from colliding with the mount pier or tripod legs, and prevents hitting firmware-level Under-the-Pole limits on German Equatorial Mounts (GEMs).
+*   **🎯 Exact Pos. (Exact Position):**
+    *   **What it does:** Enables high-precision micro-step centering and drift compensation:
+      1. During manual jogs, it bases the next jog target coordinates on the *last requested* coordinate target rather than the *current reported* position, preventing drift and lag creep when clicking multiple times in rapid succession.
+      2. After slewing to a landmark, it measures the tracking lag/drift error, calculates a predicted lead, and automatically executes a small corrective micro-jump to center the target exactly.
+*   **📡 HUD Overlay (Radar Overlay):**
+    *   **What it does:** Toggle switch to show or hide the augmented reality coordinate grid lines, landmark targets, and mapped horizon profile directly as an overlay on the live camera eyepiece view.
+
+### 🛡️ Active Slew Travel Interception
+When you command a slew or jog from within the plugin, the target coordinates are validated before the movement starts (`IsTargetPositionSafe`). In addition, the plugin registers this movement as an active plugin-initiated slew. During the slew, the 1Hz background safety monitor actively checks the telescope's current live position. If the telescope physically crosses into any active safety exclusion zone (such as sweeping directly through the Sun's $15.0^\circ$ Solar Safety Region or exceeding the $85.0^\circ$ Zenith Lock) during its travel, the plugin will immediately issue an emergency `StopSlew()` to abort the movement and protect your equipment.
+
+This travel interception is strictly isolated to movements initiated from within the plugin, ensuring that standard N.I.N.A. sequence runs or external planetarium software slews are never interrupted.
+
+---
+
 ### 4. Exporting to Stellarium
 Horizon Studio allows you to export your custom horizon profile directly into Stellarium as a polygonal landscape.
 

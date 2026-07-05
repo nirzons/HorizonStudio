@@ -128,6 +128,30 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 targetAz = (_vm.CurrentAz + azOffset + 360.0) % 360.0;
             }
 
+            double diffAz = Math.Abs(azOffset) % 360.0;
+            double deltaAz = diffAz > 180.0 ? 360.0 - diffAz : diffAz;
+            double deltaAlt = Math.Abs(altOffset);
+
+            double totalOffset = Math.Sqrt(deltaAlt * deltaAlt + deltaAz * deltaAz);
+
+            if (totalOffset > 45.0) {
+                string axisInfo = deltaAz > 0.1 && deltaAlt > 0.1 
+                    ? $"large diagonal movement of {totalOffset:F1}° (Alt: {altOffset:F1}°, Az: {azOffset:F1}°)"
+                    : (deltaAz > 45.0 ? $"large azimuth movement of {deltaAz:F1}°" : $"large altitude movement of {deltaAlt:F1}°");
+
+                var result = System.Windows.MessageBox.Show(
+                    $"Warning: The requested jog requires a {axisInfo}.\n\n" +
+                    "Do you want to proceed with this movement?",
+                    "Large Mount Movement Confirmation",
+                    System.Windows.MessageBoxButton.YesNo,
+                    System.Windows.MessageBoxImage.Warning
+                );
+                if (result != System.Windows.MessageBoxResult.Yes) {
+                    _vm.Log($"[Mount Jog] Large jog of Alt: {altOffset:F1}°, Az: {azOffset:F1}° aborted by user.");
+                    return;
+                }
+            }
+
             // Always update LastRequested
             _vm.LastRequestedAlt = targetAlt;
             _vm.LastRequestedAz = targetAz;
@@ -136,7 +160,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
             if (!_safetyManager.IsTargetPositionSafe(targetAlt, targetAz, out string violation)) {
                 _vm.Log($"[SAFETY BLOCK] Jog rejected: {violation}");
                 global::NINA.Core.Utility.Notification.Notification.ShowError(
-                    $"Safety Lockout: {violation}\nDisable 'Solar Safety Zone' to bypass.");
+                    $"Safety Lockout: {violation}");
                 return;
             }
 
@@ -150,6 +174,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 _vm.Log($"[Warning] Failed to auto-disable tracking: {ex.Message}");
             }
 
+            _safetyManager.RegisterPluginSlew();
             _vm.IsActionSlewing = true;
 
             Task.Run(async () => {

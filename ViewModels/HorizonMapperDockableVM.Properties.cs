@@ -73,6 +73,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
 
         public bool IsSolarSafetyAlert => SafetyManager.IsSolarSafetyAlert;
         public bool IsZenithSafetyAlert => SafetyManager.IsZenithSafetyAlert;
+        public bool IsHorizonSafetyAlert => SafetyManager.IsHorizonSafetyAlert;
         public string SafetyMessage => SafetyManager.SafetyMessage;
     }
 }

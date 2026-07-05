@@ -42,22 +42,15 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
         private void SafetyManager_PropertyChanged(object sender, PropertyChangedEventArgs e) {
             if (e.PropertyName == nameof(SafetyManager.IsSolarSafetyAlert) ||
                 e.PropertyName == nameof(SafetyManager.IsZenithSafetyAlert) ||
+                e.PropertyName == nameof(SafetyManager.IsHorizonSafetyAlert) ||
                 e.PropertyName == nameof(SafetyManager.SafetyMessage)) {
                 RaisePropertyChanged(nameof(IsSolarSafetyAlert));
                 RaisePropertyChanged(nameof(IsZenithSafetyAlert));
+                RaisePropertyChanged(nameof(IsHorizonSafetyAlert));
                 RaisePropertyChanged(nameof(SafetyMessage));
             }
         }
 
-        private void SafetyManager_SafetyLockoutTriggered(object sender, string reason) {
-            Log($"[SAFETY WARNING] Emergency Lockout Triggered: {reason}. All hardware movements suspended.");
-            _navigationCommands?.StopMapping();
-            try {
-                System.Windows.Application.Current?.Dispatcher?.BeginInvoke(new Action(() => {
-                    try { Camera?.StopMainCamera(); } catch { }
-                }));
-            } catch { }
-        }
 
         private void StatusTimer_Tick(object sender, EventArgs e) {
             var currentCamera = IsCameraConnected;

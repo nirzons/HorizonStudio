@@ -91,6 +91,29 @@
                     </Grid>
                 </Border>
 
+                <!-- Horizon Proximity Locked Alert Banner -->
+                <Border CornerRadius="4" Background="#1E1B4B" BorderThickness="1" BorderBrush="#818CF8" Padding="10,6" Margin="0,0,0,6">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsHorizonSafetyAlert}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="📉" Foreground="#818CF8" FontSize="14" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding SafetyMessage}" Foreground="#C7D2FE" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+
+
                 <!-- Connection Failure Badges -->
                 <Border CornerRadius="4" Background="#3A1A1A" BorderThickness="1" BorderBrush="#FF4C4C" Padding="10,6" Margin="0,0,0,6">
                     <Border.Style>

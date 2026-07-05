@@ -167,6 +167,12 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
             double targetAlt = node.Altitude;
             double targetAz = node.Azimuth;
 
+            if (!_vm.SafetyManager.IsTargetPositionSafe(targetAlt, targetAz, out string violation)) {
+                _vm.Log($"[SAFETY BLOCK] Slew to active node rejected: {violation}");
+                global::NINA.Core.Utility.Notification.Notification.ShowError($"Safety Lockout: {violation}");
+                return;
+            }
+
             try {
                 if (_telescopeMediator.GetInfo()?.Connected == true) {
                     _telescopeMediator.SetTrackingEnabled(false);
@@ -176,6 +182,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 _vm.Log($"[Warning] Failed to auto-disable tracking: {ex.Message}");
             }
 
+            _vm.SafetyManager.RegisterPluginSlew();
             _vm.LastRequestedAlt = targetAlt;
             _vm.LastRequestedAz = targetAz;
 
@@ -329,20 +336,34 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 }
             }
 
+            if (!_vm.SafetyManager.IsTargetPositionSafe(targetAlt, targetAz, out string violation)) {
+                _vm.Log($"[SAFETY BLOCK] Radar slew rejected: {violation}");
+                global::NINA.Core.Utility.Notification.Notification.ShowError($"Safety Lockout: {violation}");
+                return;
+            }
+
+            double currentAlt = _vm.CurrentAlt;
             double currentAz = _vm.CurrentAz;
+            double deltaAlt = Math.Abs(currentAlt - targetAlt);
             double diffSlew = Math.Abs(currentAz - targetAz) % 360.0;
             double deltaAz = diffSlew > 180.0 ? 360.0 - diffSlew : diffSlew;
 
-            if (deltaAz > 45.0) {
+            double totalOffset = Math.Sqrt(deltaAlt * deltaAlt + deltaAz * deltaAz);
+
+            if (totalOffset > 45.0) {
+                string axisInfo = deltaAz > 0.1 && deltaAlt > 0.1 
+                    ? $"large diagonal movement of {totalOffset:F1}° (Alt: from {currentAlt:F1}° to {targetAlt:F1}°, Az: from {currentAz:F1}° to {targetAz:F1}°)"
+                    : (deltaAz > 45.0 ? $"large azimuth movement of {deltaAz:F1}° (from {currentAz:F1}° to {targetAz:F1}°)" : $"large altitude movement of {deltaAlt:F1}° (from {currentAlt:F1}° to {targetAlt:F1}°)");
+
                 var result = System.Windows.MessageBox.Show(
-                    $"Warning: Clicked radar target requires a large azimuth movement of {deltaAz:F1}° (from {currentAz:F1}° to {targetAz:F1}°).\n\n" +
+                    $"Warning: Clicked radar target requires a {axisInfo}.\n\n" +
                     "Do you want to proceed with this slew?",
-                    "Large Azimuth Slew Confirmation",
+                    "Large Mount Movement Confirmation",
                     System.Windows.MessageBoxButton.YesNo,
                     System.Windows.MessageBoxImage.Warning
                 );
                 if (result != System.Windows.MessageBoxResult.Yes) {
-                    _vm.Log($"[Radar Slew] Large click jump of {deltaAz:F1}° aborted by user.");
+                    _vm.Log($"[Radar Slew] Large click jump of {totalOffset:F1}° aborted by user.");
                     return;
                 }
             }
@@ -356,6 +377,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 _vm.Log($"[Warning] Failed to auto-disable tracking: {ex.Message}");
             }
 
+            _vm.SafetyManager.RegisterPluginSlew();
             _vm.LastRequestedAlt = targetAlt;
             _vm.LastRequestedAz = targetAz;
             _vm.IsActionSlewing = true;
