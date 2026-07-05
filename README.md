@@ -182,9 +182,12 @@ This section of the control panel provides advanced mount integration and safety
     *   **What it does:** Toggle switch to show or hide the augmented reality coordinate grid lines, landmark targets, and mapped horizon profile directly as an overlay on the live camera eyepiece view.
 
 ### 🛡️ Active Slew Travel Interception
-When you command a slew or jog from within the plugin, the target coordinates are validated before the movement starts (`IsTargetPositionSafe`). In addition, the plugin registers this movement as an active plugin-initiated slew. During the slew, the 1Hz background safety monitor actively checks the telescope's current live position. If the telescope physically crosses into any active safety exclusion zone (such as sweeping directly through the Sun's $15.0^\circ$ Solar Safety Region or exceeding the $85.0^\circ$ Zenith Lock) during its travel, the plugin will immediately issue an emergency `StopSlew()` to abort the movement and protect your equipment.
+When you command a slew or jog from within the plugin, the target coordinates are validated before the movement starts (`IsTargetPositionSafe`). In addition, the plugin registers this movement as an active plugin-initiated slew. During the slew, the **4Hz (250ms)** background safety monitor actively checks the telescope's current live position (utilizing caching to restrict Keplerian Solar math calculations to once per second). If the telescope physically crosses into any active safety exclusion zone (such as sweeping directly through the Sun's $15.0^\circ$ Solar Safety Region or exceeding the $85.0^\circ$ Zenith Lock) during its travel, the plugin will immediately issue an emergency `StopSlew()` to abort the movement and protect your equipment.
 
 This travel interception is strictly isolated to movements initiated from within the plugin, ensuring that standard N.I.N.A. sequence runs or external planetarium software slews are never interrupted.
+
+### ⚠️ Large Diagonal Slew Confirmation
+To prevent accidental large telescope movements, any plugin-initiated slews via manual jog buttons or radar clicks that exceed a combined **$45.0^\circ$ diagonal displacement** (calculated as $\sqrt{\Delta\text{Alt}^2 + \Delta\text{Az}^2}$) will prompt you with a safety confirmation dialog. This warning details the Alt/Az travel offsets, allowing you to safely abort the operation before the mount receives the command.
 
 ---
 
