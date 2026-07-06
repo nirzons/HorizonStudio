@@ -64,6 +64,7 @@ The plugin is designed around four key core capabilities:
 * An equatorial mount connected via ASCOM/Alpaca
 * A wide-angled DirectShow USB Webcam (Highly Recommended for macro spatial awareness and fast mapping) **OR** your main imaging camera (via N.I.N.A. integration)
   * 📱 **Smartphone as a Webcam**: You can use your smartphone (iOS or Android) as a high-quality wireless camera feed! We highly recommend using **Iriun Webcam** ([iriun.com](https://iriun.com/)) over WiFi or USB. We advise to lock the video stream orientation on your phone when using this setup to keep the stream aligned with the telescope's physical orientation.
+  * 📷 **Wide-Field Primary Camera Workaround**: For setups using short focal length systems (e.g. William Optics RedCat, Askar FRA300/FMA180, SVBONY SV545/SV535, or short camera lenses), you can use your primary imaging camera directly as a webcam. If your camera supports DirectShow webcam drivers (common for ZWO, SVBONY, Player One, and ToupTek), simply disconnect the camera from N.I.N.A. temporarily. Horizon Studio will detect it as a local USB webcam, giving you a real-time stream with equatorial counter-rotation without needing a separate physical webcam setup.
 
 ---
 
