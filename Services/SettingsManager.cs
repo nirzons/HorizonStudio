@@ -43,6 +43,7 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
         private bool _isAutoExposureEnabled = true;
         private double _targetADU = 25000.0;
         private double _zoomFactor = 1.0;
+        private bool _setAsActiveHorizonOnSave = true;
 
         public SettingsManager(IProfileService profileService) {
             _profileService = profileService;
@@ -198,6 +199,11 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
             set { if (_zoomFactor != value) { _zoomFactor = value; SaveSetting(nameof(ZoomFactor), value); OnPropertyChanged(); } }
         }
 
+        public bool SetAsActiveHorizonOnSave {
+            get => _setAsActiveHorizonOnSave;
+            set { if (_setAsActiveHorizonOnSave != value) { _setAsActiveHorizonOnSave = value; SaveSetting(nameof(SetAsActiveHorizonOnSave), value); OnPropertyChanged(); } }
+        }
+
 
         private void LoadSettings() {
             try {
@@ -228,6 +234,7 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
                 _isAutoExposureEnabled = _accessor.GetValueBoolean(nameof(IsAutoExposureEnabled), true);
                 _targetADU = _accessor.GetValueDouble(nameof(TargetADU), 25000.0);
                 _zoomFactor = _accessor.GetValueDouble(nameof(ZoomFactor), 1.0);
+                _setAsActiveHorizonOnSave = _accessor.GetValueBoolean(nameof(SetAsActiveHorizonOnSave), true);
 
                 OnPropertyChanged(string.Empty);
             } catch (Exception ex) {

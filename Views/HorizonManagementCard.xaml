@@ -478,6 +478,13 @@
                     </Button>
                     <Button Grid.Column="1" Style="{StaticResource ActionBtnStyle}" Content="Load Horizon Profile" Command="{Binding LoadHorizonCommand}" Height="34" Background="#10B981" Margin="4,0,0,0" ToolTip="Load .hrz file" />
                 </Grid>
+                
+                <CheckBox Content="Set as active N.I.N.A. horizon on save" 
+                          IsChecked="{Binding SetAsActiveHorizonOnSave, Mode=TwoWay}"
+                          Foreground="#A0A0B0" 
+                          FontSize="11" 
+                          Margin="0,8,0,0"
+                          ToolTip="Automatically updates N.I.N.A.'s active profile settings to point to the saved .hrz file." />
             </StackPanel>
         </Border>
 

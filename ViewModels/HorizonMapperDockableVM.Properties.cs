@@ -75,5 +75,10 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
         public bool IsZenithSafetyAlert => SafetyManager.IsZenithSafetyAlert;
         public bool IsHorizonSafetyAlert => SafetyManager.IsHorizonSafetyAlert;
         public string SafetyMessage => SafetyManager.SafetyMessage;
+
+        public bool SetAsActiveHorizonOnSave {
+            get => SettingsManager.SetAsActiveHorizonOnSave;
+            set { SettingsManager.SetAsActiveHorizonOnSave = value; OnPropertyChanged(); }
+        }
     }
 }

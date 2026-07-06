@@ -105,7 +105,23 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                         File.WriteAllLines(dialog.FileName, fileLines);
 
                         _vm.Log($"[Save] Successfully saved {rawNodes.Count} nodes to {dialog.FileName}");
-                        global::NINA.Core.Utility.Notification.Notification.ShowSuccess($"Horizon profile saved successfully to {Path.GetFileName(dialog.FileName)}!");
+                        
+                        string successMsg = _vm.SetAsActiveHorizonOnSave
+                            ? $"Horizon profile saved and set as active N.I.N.A. horizon: {Path.GetFileName(dialog.FileName)}!"
+                            : $"Horizon profile saved successfully to {Path.GetFileName(dialog.FileName)}!";
+                            
+                        global::NINA.Core.Utility.Notification.Notification.ShowSuccess(successMsg);
+
+                        if (_vm.SetAsActiveHorizonOnSave) {
+                            try {
+                                if (_profileService != null) {
+                                    _profileService.ChangeHorizon(dialog.FileName);
+                                    _vm.Log($"[Save] Automatically set {dialog.FileName} as N.I.N.A.'s active horizon profile.");
+                                }
+                            } catch (Exception ex) {
+                                _vm.Log($"[Warning] Failed to set active N.I.N.A. horizon file in profile: {ex.Message}");
+                            }
+                        }
                     }
                 }
             } catch (Exception ex) {
