@@ -89,7 +89,15 @@ The plugin is designed around four key core capabilities:
 
 ---
 
-### 3. Warp & Align Profiles (3D Tilt Correction)
+### 3. Auto-Set Active N.I.N.A. Horizon
+When saving your horizon profile to a `.hrz` file, you can check the **"Set as active N.I.N.A. horizon on save"** checkbox located directly under the Profile Storage buttons.
+* **Instant Activation:** When checked, saving your profile automatically updates N.I.N.A.'s active profile settings (`Options > Astrometry > Horizon File`) and triggers an instant reload of the horizon.
+* **No Restart Required:** All active N.I.N.A. views, sky maps, and sequencer safety limits are refreshed in real-time immediately without requiring you to restart N.I.N.A.
+* **Persistent Preference:** The state of this checkbox is saved and remembered across N.I.N.A. sessions.
+
+---
+
+### 4. Warp & Align Profiles (3D Tilt Correction)
 The most common workflow is to build your horizon profile during the daytime — when you can clearly see trees, rooftops, and other obstructions — before your mount is polar-aligned. Once you perform polar alignment, the mount will inevitably shift, and your saved profile will no longer match the sky. **3D Tilt Correction** allows you to warp and re-align the entire profile using a single reference point. It is also useful if the webcam co-alignment was skipped or done poorly, introducing a systematic offset into the profile, or if you have physically repositioned your mount since the profile was originally built. In either case, 3D Tilt Correction serves as a quick preliminary correction before fine-tuning individual nodes.
 
 Horizon Studio supports three synchronization methods: **Horizon Sync**, **Landmark Sync**, and **Polar Alignment Sync**.
