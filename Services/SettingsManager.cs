@@ -20,7 +20,7 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
         // Default Values
         private double _exposureTime = 0.5;
         private int _gain = 0;
-        private string _binning = "1x1";
+        private string _binning = "3x3";
         private double _focalLengthOverride = 0.0;
         private double _safetyThreshold = 15.0;
         private double _stepSizeAlt = 1.0;
@@ -44,6 +44,9 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
         private double _targetADU = 25000.0;
         private double _zoomFactor = 1.0;
         private bool _setAsActiveHorizonOnSave = true;
+        private bool _enableMainCameraAutoRotation = false;
+        private double _mainCameraRotationOffset = 0.0;
+        private bool _enableDebayering = false;
 
         public SettingsManager(IProfileService profileService) {
             _profileService = profileService;
@@ -204,6 +207,33 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
             set { if (_setAsActiveHorizonOnSave != value) { _setAsActiveHorizonOnSave = value; SaveSetting(nameof(SetAsActiveHorizonOnSave), value); OnPropertyChanged(); } }
         }
 
+        public bool EnableMainCameraAutoRotation {
+            get => _enableMainCameraAutoRotation;
+            set { if (_enableMainCameraAutoRotation != value) { _enableMainCameraAutoRotation = value; SaveSetting(nameof(EnableMainCameraAutoRotation), value); OnPropertyChanged(); } }
+        }
+
+        public double MainCameraRotationOffset {
+            get => _mainCameraRotationOffset;
+            set { if (_mainCameraRotationOffset != value) { _mainCameraRotationOffset = value; SaveSetting(nameof(MainCameraRotationOffset), value); OnPropertyChanged(); } }
+        }
+
+        public bool EnableDebayering {
+            get => _enableDebayering;
+            set { if (_enableDebayering != value) { _enableDebayering = value; SaveSetting(nameof(EnableDebayering), value); OnPropertyChanged(); } }
+        }
+
+        public void UpdateExposureTimeTransient(double value) {
+            if (_exposureTime != value) {
+                _exposureTime = value;
+                OnPropertyChanged(nameof(ExposureTime));
+            }
+        }
+
+        public void SaveCurrentExposureTime() {
+            SaveSetting(nameof(ExposureTime), _exposureTime);
+        }
+
+
 
         private void LoadSettings() {
             try {
@@ -235,6 +265,9 @@ namespace NirZonshine.NINA.HorizonStudio.Services {
                 _targetADU = _accessor.GetValueDouble(nameof(TargetADU), 25000.0);
                 _zoomFactor = _accessor.GetValueDouble(nameof(ZoomFactor), 1.0);
                 _setAsActiveHorizonOnSave = _accessor.GetValueBoolean(nameof(SetAsActiveHorizonOnSave), true);
+                _enableMainCameraAutoRotation = _accessor.GetValueBoolean(nameof(EnableMainCameraAutoRotation), false);
+                _mainCameraRotationOffset = _accessor.GetValueDouble(nameof(MainCameraRotationOffset), 0.0);
+                _enableDebayering = _accessor.GetValueBoolean(nameof(EnableDebayering), false);
 
                 OnPropertyChanged(string.Empty);
             } catch (Exception ex) {

@@ -346,7 +346,8 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
 
                 if (candidates.Count == 0) {
                     _vm.Log("[Error] Polar alignment auto-detect failed: No fresh polar alignment errors found in the logs (last 6 hours).");
-                    global::NINA.Core.Utility.Notification.Notification.ShowWarning("No polar alignment logs found in the last 6 hours.");
+                    _vm.SetStatus("No polar logs found in last 6h", HorizonMapperDockableVM.StatusWarningColor);
+                    global::NINA.Core.Utility.Notification.Notification.ShowError("No polar alignment logs found in the last 6 hours.");
                     return;
                 }
 
@@ -364,10 +365,12 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 string relativeTime = $"{hours}:{minutes:D2} hours ago";
 
                 _vm.Log($"[Polar Sync] Auto-detected fresh alignment via {bestMatch.SourcePlugin} from N.I.N.A. logs ({bestMatch.LogFile}). Initial Alt Error: {bestMatch.AltOffset:F2}' ({_vm.PolarAltOffset:F4}°), Az Error: {bestMatch.AzOffset:F2}' ({_vm.PolarAzOffset:F4}°) ({relativeTime})");
+                _vm.SetStatus("Polar alignment detected", HorizonMapperDockableVM.StatusSuccessColor);
                 global::NINA.Core.Utility.Notification.Notification.ShowSuccess($"Successfully auto-detected polar offset from {bestMatch.SourcePlugin} ({relativeTime})!");
 
             } catch (Exception ex) {
                 _vm.Log($"[Error] Failed to auto-detect polar offset: {ex.Message}");
+                _vm.SetStatus("Auto-detect failed", HorizonMapperDockableVM.StatusFailureColor);
                 global::NINA.Core.Utility.Notification.Notification.ShowError($"Failed to auto-detect polar offset: {ex.Message}");
             }
         }

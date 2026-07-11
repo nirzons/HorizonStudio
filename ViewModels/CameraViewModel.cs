@@ -47,6 +47,29 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
             }
         }
 
+        public bool EnableMainCameraAutoRotation {
+            get => _parent.SettingsManager.EnableMainCameraAutoRotation;
+            set {
+                if (_parent.SettingsManager.EnableMainCameraAutoRotation != value) {
+                    _parent.SettingsManager.EnableMainCameraAutoRotation = value;
+                    RaisePropertyChanged(nameof(EnableMainCameraAutoRotation));
+                    _parent.Webcam?.RaisePropertyChanged("IsCounterRotationEnabled");
+                    _parent.Webcam?.RaisePropertyChanged("CameraRotationOffset");
+                    _parent.Webcam?.UpdateRotationAngle();
+                }
+            }
+        }
+
+        public bool EnableDebayering {
+            get => _parent.SettingsManager.EnableDebayering;
+            set {
+                if (_parent.SettingsManager.EnableDebayering != value) {
+                    _parent.SettingsManager.EnableDebayering = value;
+                    RaisePropertyChanged(nameof(EnableDebayering));
+                }
+            }
+        }
+
         public double TargetADU {
             get => _parent.SettingsManager.TargetADU;
             set {
@@ -146,7 +169,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
             _parent.Log("[Main Camera] Starting looping exposures...");
             IsMainCameraActive = true;
             _mainCameraCTS = new CancellationTokenSource();
-            _mainCameraLoopTask = Task.Run(async () => await CaptureMainCameraLoopAsync(_mainCameraCTS.Token), _mainCameraCTS.Token);
+            _mainCameraLoopTask = Task.Run(async () => await CaptureMainCameraLoopAsync(_mainCameraCTS), _mainCameraCTS.Token);
             RaisePropertyChanged(nameof(CanStartMainCamera));
             RaisePropertyChanged(nameof(CanStopMainCamera));
         }
@@ -154,6 +177,7 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
         public void StopMainCamera() {
             if (!IsMainCameraActive) return;
             _parent.Log("[Main Camera] Stopping looping exposures...");
+            _parent.SetStatus("Stopping...", HorizonMapperDockableVM.StatusProgressColor);
             try {
                 _mainCameraCTS?.Cancel();
             } catch { }
@@ -163,17 +187,10 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
             } catch (Exception ex) {
                 _parent.Log($"[Main Camera] Warning: Failed to abort camera exposure: {ex.Message}");
             }
-
-            IsMainCameraActive = false;
-            if (_parent.Webcam != null) {
-                _parent.Webcam.LastFrame = null;
-            }
-            _parent.SetStatus("Ready", HorizonMapperDockableVM.StatusIdleColor);
-            RaisePropertyChanged(nameof(CanStartMainCamera));
-            RaisePropertyChanged(nameof(CanStopMainCamera));
         }
 
-        private async Task CaptureMainCameraLoopAsync(CancellationToken token) {
+        private async Task CaptureMainCameraLoopAsync(CancellationTokenSource cts) {
+            var token = cts.Token;
             try {
                 while (!token.IsCancellationRequested) {
                     if (!_parent.IsCameraConnected) {
@@ -216,6 +233,9 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
                                     if (IsAutoExposureEnabled) {
                                         double mean = stats.Mean;
                                         double currentExp = sequence.ExposureTime;
+                                        if (currentExp <= 0.0) {
+                                            currentExp = 0.1;
+                                        }
                                         double newExp = currentExp;
 
                                         if (mean > 60000) {
@@ -227,27 +247,57 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
                                         }
 
                                         double minExp = _parent.CameraInfo?.ExposureMin ?? _parent.CameraMediator?.GetInfo()?.ExposureMin ?? 0.001;
+                                        if (minExp < 0.0001) {
+                                            minExp = 0.0001;
+                                        }
                                         double maxExp = 5.0;
                                         newExp = Math.Max(minExp, Math.Min(maxExp, newExp));
 
-                                        _parent.ExposureTime = Math.Round(newExp, 3);
+                                        _parent.SettingsManager.UpdateExposureTimeTransient(Math.Round(newExp, 5));
                                     }
                                 }
 
                                 var rendered = imageData.RenderImage();
                                 if (rendered != null) {
+                                    var finalImage = rendered.Image;
+                                    var bayerPattern = _parent.CameraInfo?.SensorType ?? global::NINA.Core.Enum.SensorType.Monochrome;
+
+                                    if (EnableDebayering && bayerPattern != global::NINA.Core.Enum.SensorType.Monochrome) {
+                                        try {
+                                            var debayered = rendered.Debayer(false, false, bayerPattern);
+                                            if (debayered is global::NINA.Image.Interfaces.IRenderedImage colorRendered) {
+                                                finalImage = colorRendered.Image;
+                                            }
+                                        } catch (Exception debayerEx) {
+                                            Logger.Debug($"[Horizon Studio] Debayering failed: {debayerEx.Message}");
+                                        }
+                                    }
+
+                                    if (finalImage != null && !finalImage.IsFrozen && finalImage.CanFreeze) {
+                                        try {
+                                            finalImage.Freeze();
+                                        } catch (Exception freezeEx) {
+                                            Logger.Debug($"[Horizon Studio] Failed to freeze main camera image: {freezeEx.Message}");
+                                        }
+                                    }
+
                                     ThreadHelper.RunOnUI(() => {
                                         if (_parent.Webcam != null) {
-                                            _parent.Webcam.LastFrame = rendered.Image;
+                                            _parent.Webcam.LastFrame = finalImage;
                                         }
                                     });
 
                                     try {
-                                        var updatedRendered = await rendered.DetectStars(false, global::NINA.Core.Enum.StarSensitivityEnum.Normal, global::NINA.Core.Enum.NoiseReductionEnum.Normal, token, null);
-                                        var analysis = updatedRendered?.RawImageData?.StarDetectionAnalysis;
-                                        if (analysis != null) {
-                                            DetectedStarCount = analysis.DetectedStars;
-                                            AverageHFR = Math.Round(analysis.HFR, 2);
+                                        if (!IsAutoExposureEnabled) {
+                                            var updatedRendered = await rendered.DetectStars(false, global::NINA.Core.Enum.StarSensitivityEnum.Normal, global::NINA.Core.Enum.NoiseReductionEnum.Normal, token, null);
+                                            var analysis = updatedRendered?.RawImageData?.StarDetectionAnalysis;
+                                            if (analysis != null) {
+                                                DetectedStarCount = analysis.DetectedStars;
+                                                AverageHFR = Math.Round(analysis.HFR, 2);
+                                            }
+                                        } else {
+                                            DetectedStarCount = 0;
+                                            AverageHFR = 0.0;
                                         }
                                     } catch (Exception starEx) {
                                         Logger.Debug($"[Horizon Studio] Star detection skipped/failed: {starEx.Message}");
@@ -268,22 +318,31 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
                     }
 
                     try {
-                        await Task.Delay(500, token);
+                        await Task.Delay(10, token);
                     } catch (OperationCanceledException) {
                         break;
                     }
                 }
             } finally {
-                try {
-                    _mainCameraCTS?.Dispose();
-                } catch { }
-                _mainCameraCTS = null;
-
+                var currentCts = cts;
                 ThreadHelper.RunOnUI(() => {
-                    IsMainCameraActive = false;
-                    _parent.SetStatus("Ready", HorizonMapperDockableVM.StatusIdleColor);
-                    RaisePropertyChanged(nameof(CanStartMainCamera));
-                    RaisePropertyChanged(nameof(CanStopMainCamera));
+                    if (_mainCameraCTS == currentCts) {
+                        _mainCameraCTS = null;
+                        IsMainCameraActive = false;
+                        if (_parent.Webcam != null) {
+                            _parent.Webcam.LastFrame = null;
+                        }
+                        _parent.SetStatus("Ready", HorizonMapperDockableVM.StatusIdleColor);
+                        RaisePropertyChanged(nameof(CanStartMainCamera));
+                        RaisePropertyChanged(nameof(CanStopMainCamera));
+                    }
+                    try {
+                        currentCts.Dispose();
+                    } catch { }
+
+                    try {
+                        _parent.SettingsManager.SaveCurrentExposureTime();
+                    } catch { }
                 });
             }
         }

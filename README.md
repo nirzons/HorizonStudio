@@ -49,6 +49,13 @@ The plugin is designed around four key core capabilities:
 * **Auto-Exposure ADU Scaling:** Automatically scales exposure times to maintain a targeted ADU brightness level.
 * **Star Detection Telemetry:** Computes and overlays star counts and median HFR (Half Flux Radius) on the live HUD in real-time.
 * **Aborts & Driver Protection:** Handles exposure interruptions and hardware serialization to protect camera drivers during feed transitions.
+* **Live Video / Night-Vision Optimization Guidelines:**
+  * **Daytime Live Mapping:** High binning (e.g. 3x3 or 4x4) significantly reduces image size, allowing for the fastest possible USB download and rendering speeds (closest to a live video stream). However, because astronomical cameras are highly sensitive, high binning in daylight might cause sensor over-exposure/saturation (solid white images). To prevent this, you can reduce the camera Gain (e.g., to 0), reduce the Binning mode (e.g., to 2x2 or 1x1), or attach a physical Neutral Density (ND) filter to the telescope.
+  * **Night-Vision Horizon Viewing:** To view background horizon features (e.g. trees, power lines, houses) in the dark, enable **Auto-Exposure** and set a **high Gain** and **high Binning** (e.g. 3x3 or 4x4). The auto-exposure system will dynamically scale the exposure to act as a night-vision booster.
+  * **Star Detection Mode:** If you wish to run star detection and HFR measurements at night, **disable Auto-Exposure** to manually set optimal exposure and gain values (avoiding saturation), and ensure the telescope is in good focus to get an accurate star count. Star detection is automatically bypassed when Auto-Exposure is active to maximize the frame refresh rate.
+  * **Color Preview (Debayering):** For One-Shot Color (OSC) cameras, enabling the **Color Preview** checkbox in the Main Camera configuration panel debayers the raw monochrome frames into color in real-time. This option is disabled by default to maximize the frame rate and save CPU resources, but during daylight mapping it allows you to see physical horizon obstacles in full color.
+
+
 
 ### 🛠️ Horizon Pin Management & File Export
 * **Dynamic Pin Dropping:** Drop nodes at your mount's position to build the horizon profile in real-time. Pins are automatically kept sorted by Azimuth.
@@ -162,14 +169,16 @@ This section of the control panel provides advanced mount integration and safety
 > All active safety blocks (Zenith Lock and Solar Safety) **only apply to movements initiated inside the Horizon Studio plugin** (such as clicking the radar canvas, manual jog buttons, active node slews, or landmark slews). 
 > Any telescope movements commanded **outside the plugin** (e.g., via N.I.N.A. sequence templates, the N.I.N.A. manual slew tab, or external applications like Stellarium) **will not be interrupted or stopped** by the plugin. The plugin's safety monitor will still display warning messages and turn on alert states in the UI to notify you of any proximity violations, but it will never issue a `StopSlew()` command or interfere with external operations.
 
-*   **🔄 EQ Auto-Rotate:**
-    *   **What it does:** Automatically counter-rotates the webcam overlay in real-time as the telescope tracks the sky.
+*   **🔄 EQ Auto-Rotate (Camera-Specific):**
+    *   **What it does:** Automatically counter-rotates the visual overlay (Webcam or Main Camera) in real-time as the telescope tracks the sky.
+    *   **Camera-Specific Routing:** The state of the **EQ Auto-Rotate** checkbox dynamically routes and adapts to the active visual source. You can enable it for the webcam and disable it for the main camera, and it will toggle automatically when you switch feeds.
     *   **Why it is useful:** For equatorial (EQ) mounts, the sky rotates relative to the horizon as the mount tracks. Auto-rotation ensures that the camera feed HUD overlays (the horizon profile and landmark diamonds) align perfectly with the target sky coordinates, regardless of the mount's hour angle or current tracking position.
 *   **Rot. Angle:**
     *   **What it does:** Displays the calculated field rotation/parallactic angle in degrees.
-*   **Offset Slider:**
+*   **Offset Slider (Camera-Specific):**
     *   **What it does:** A manual adjustment slider (from -180° to +180°) to align the camera's physical orientation with the telescope's actual field alignment.
-    *   **Why it is useful:** If your webcam is mounted slightly tilted or rotated, this offset aligns the horizontal and vertical axes of the camera feed with the telescope's coordinate system.
+    *   **Camera-Specific Routing:** Stored independently for each visual feed. The slider automatically updates and saves the offset corresponding to the active camera.
+    *   **Why it is useful:** If your webcam or main camera is mounted slightly tilted or rotated, this offset aligns the horizontal and vertical axes of the camera feed with the telescope's coordinate system.
 *   **Solar Safety & The Sun Safety Region:**
     *   **What it is:** The **Sun Safety Region** is a dynamic $15.0^\circ$ exclusion zone around the Sun. The plugin calculates the Sun's position in real-time (once per second) based on your active N.I.N.A. profile's Latitude/Longitude and the PC's current UTC time.
     *   **What it does:** When **Solar Safety** is enabled, it blocks any manual jog, radar slew, or landmark slew initiated inside the plugin that would point the telescope within $15.0^\circ$ of the Sun. It displays a red warning toast containing the correct bypass instructions (e.g. *Disable 'Solar Safety' to bypass*).

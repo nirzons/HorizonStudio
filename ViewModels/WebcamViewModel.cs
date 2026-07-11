@@ -86,6 +86,8 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
                     RaisePropertyChanged(nameof(IsWebcamActive));
                     RaisePropertyChanged(nameof(CanStartWebcam));
                     RaisePropertyChanged(nameof(CanStopWebcam));
+                    RaisePropertyChanged(nameof(IsCounterRotationEnabled));
+                    RaisePropertyChanged(nameof(CameraRotationOffset));
                     
                     UpdateRotationAngle();
                     RaisePropertyChanged(nameof(AlignmentTranslationX));
@@ -212,18 +214,39 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
         }
 
         public bool IsCounterRotationEnabled {
-            get => _parent.SettingsManager.IsCounterRotationEnabled;
+            get {
+                if (IsMainCameraFeedSelected) {
+                    return _parent.SettingsManager.EnableMainCameraAutoRotation;
+                } else {
+                    return _parent.SettingsManager.IsCounterRotationEnabled;
+                }
+            }
             set {
-                _parent.SettingsManager.IsCounterRotationEnabled = value;
+                if (IsMainCameraFeedSelected) {
+                    _parent.SettingsManager.EnableMainCameraAutoRotation = value;
+                    _parent.Camera?.RaisePropertyChanged("EnableMainCameraAutoRotation");
+                } else {
+                    _parent.SettingsManager.IsCounterRotationEnabled = value;
+                }
                 RaisePropertyChanged(nameof(IsCounterRotationEnabled));
                 UpdateRotationAngle();
             }
         }
 
         public double CameraRotationOffset {
-            get => _parent.SettingsManager.CameraRotationOffset;
+            get {
+                if (IsMainCameraFeedSelected) {
+                    return _parent.SettingsManager.MainCameraRotationOffset;
+                } else {
+                    return _parent.SettingsManager.CameraRotationOffset;
+                }
+            }
             set {
-                _parent.SettingsManager.CameraRotationOffset = value;
+                if (IsMainCameraFeedSelected) {
+                    _parent.SettingsManager.MainCameraRotationOffset = value;
+                } else {
+                    _parent.SettingsManager.CameraRotationOffset = value;
+                }
                 RaisePropertyChanged(nameof(CameraRotationOffset));
                 UpdateRotationAngle();
             }

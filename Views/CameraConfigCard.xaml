@@ -342,6 +342,18 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- Color Preview (Debayer) -->
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="Debayers One-Shot Color (OSC) camera images to show a color preview, at the cost of lower frame rate.">
+                        <TextBlock Text="🎨 Color Preview" FontSize="10" Foreground="White" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <CheckBox IsChecked="{Binding Camera.EnableDebayering, UpdateSourceTrigger=PropertyChanged}" Cursor="Hand" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
                 <!-- Start / Stop Exposure Actions -->
                 <Grid>
                     <Grid.ColumnDefinitions>

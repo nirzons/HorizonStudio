@@ -4,11 +4,6 @@ using NINA.Core.Utility;
 namespace NirZonshine.NINA.HorizonStudio.ViewModels {
     public partial class WebcamViewModel {
         public void UpdateRotationAngle() {
-            if (IsMainCameraFeedSelected) {
-                WebcamImageRotationAngle = 0.0;
-                return;
-            }
-
             if (IsCoAligning) {
                 WebcamImageRotationAngle = 0.0;
                 return;
@@ -79,8 +74,13 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels {
                 }
             }
 
+            if (double.IsNaN(totalRotation) || double.IsInfinity(totalRotation)) {
+                totalRotation = CameraRotationOffset;
+            }
+
             WebcamImageRotationAngle = totalRotation;
         }
+
 
         private void StartCoAlignment() {
             System.Windows.MessageBox.Show(
