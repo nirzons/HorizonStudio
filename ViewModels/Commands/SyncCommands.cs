@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -250,12 +251,6 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 }
 
                 // Scan fresh log files (modified in the last 6 hours)
-                var decPattern = new Regex(@"Calculated Alignment Errors:.*Alt:\s*(?<alt>[-+]?\d+\.?\d*)\'\s*,\s*Az:\s*(?<az>[-+]?\d+\.?\d*)\'", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-                var dmsPattern = new Regex(@"Calculated Alignment Errors:.*Alt\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?\s*(?<altMin>\d+)\'\s*(?<altSec>\d+)?\""\s*,\s*Az\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?\s*(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-                var tppaPattern = new Regex(@"Calculated alignment error\s*-\s*Altitude:\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?\s*(?<altMin>\d+)\'\s*(?<altSec>\d+)?\"".*Azimuth:\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?\s*(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-                var tppaStandardPattern = new Regex(@"Calculated Error:\s*Az:\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""\s*,\s*Alt:\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?(?<altMin>\d+)\'\s*(?<altSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-                var tppaAltFirstPattern = new Regex(@"Calculated Error:\s*Alt:\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?(?<altMin>\d+)\'\s*(?<altSec>\d+)?\""\s*,\s*Az:\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
                 var candidates = new List<PolarLogMatch>();
 
                 foreach (var logFile in logFiles) {
@@ -269,38 +264,35 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                             while ((line = sr.ReadLine()) != null) {
                                 double altArcmin = 0.0;
                                 double azArcmin = 0.0;
-                                bool found = false;
+                                bool found = TryParsePolarLogLine(line, out altArcmin, out azArcmin);
 
-                                var match = decPattern.Match(line);
-                                if (match.Success) {
-                                    altArcmin = double.Parse(match.Groups["alt"].Value);
-                                    azArcmin = double.Parse(match.Groups["az"].Value);
-                                    found = true;
-                                } else {
-                                    match = dmsPattern.Match(line);
-                                    if (!match.Success) {
-                                        match = tppaPattern.Match(line);
-                                    }
-                                    if (!match.Success) {
-                                        match = tppaStandardPattern.Match(line);
-                                    }
-                                    if (!match.Success) {
-                                        match = tppaAltFirstPattern.Match(line);
-                                    }
-
+                                if (!found) {
+                                    // Fallback to legacy regex patterns if smart parser did not match
+                                    var match = decPattern.Match(line);
                                     if (match.Success) {
-                                        double altDeg = match.Groups["altDeg"].Success ? double.Parse(match.Groups["altDeg"].Value) : 0.0;
-                                        double altMin = double.Parse(match.Groups["altMin"].Value);
-                                        double altSec = match.Groups["altSec"].Success ? double.Parse(match.Groups["altSec"].Value) : 0.0;
-                                        altArcmin = (altDeg * 60.0) + altMin + (altSec / 60.0);
-                                        if (match.Groups["altSign"].Value == "-") altArcmin = -altArcmin;
-
-                                        double azDeg = match.Groups["azDeg"].Success ? double.Parse(match.Groups["azDeg"].Value) : 0.0;
-                                        double azMin = double.Parse(match.Groups["azMin"].Value);
-                                        double azSec = match.Groups["azSec"].Success ? double.Parse(match.Groups["azSec"].Value) : 0.0;
-                                        azArcmin = (azDeg * 60.0) + azMin + (azSec / 60.0);
-                                        if (match.Groups["azSign"].Value == "-") azArcmin = -azArcmin;
+                                        altArcmin = double.Parse(match.Groups["alt"].Value, CultureInfo.InvariantCulture);
+                                        azArcmin = double.Parse(match.Groups["az"].Value, CultureInfo.InvariantCulture);
                                         found = true;
+                                    } else {
+                                        match = dmsPattern.Match(line);
+                                        if (!match.Success) match = tppaPattern.Match(line);
+                                        if (!match.Success) match = tppaStandardPattern.Match(line);
+                                        if (!match.Success) match = tppaAltFirstPattern.Match(line);
+
+                                        if (match.Success) {
+                                            double altDeg = match.Groups["altDeg"].Success ? double.Parse(match.Groups["altDeg"].Value, CultureInfo.InvariantCulture) : 0.0;
+                                            double altMin = double.Parse(match.Groups["altMin"].Value, CultureInfo.InvariantCulture);
+                                            double altSec = match.Groups["altSec"].Success ? double.Parse(match.Groups["altSec"].Value, CultureInfo.InvariantCulture) : 0.0;
+                                            altArcmin = (altDeg * 60.0) + altMin + (altSec / 60.0);
+                                            if (match.Groups["altSign"].Value == "-") altArcmin = -altArcmin;
+
+                                            double azDeg = match.Groups["azDeg"].Success ? double.Parse(match.Groups["azDeg"].Value, CultureInfo.InvariantCulture) : 0.0;
+                                            double azMin = double.Parse(match.Groups["azMin"].Value, CultureInfo.InvariantCulture);
+                                            double azSec = match.Groups["azSec"].Success ? double.Parse(match.Groups["azSec"].Value, CultureInfo.InvariantCulture) : 0.0;
+                                            azArcmin = (azDeg * 60.0) + azMin + (azSec / 60.0);
+                                            if (match.Groups["azSign"].Value == "-") azArcmin = -azArcmin;
+                                            found = true;
+                                        }
                                     }
                                 }
 
@@ -319,7 +311,8 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                                     if (lineAge.TotalHours <= 6 && lineAge.TotalHours >= -1.0) {
                                         string sourcePlugin = "Unknown";
                                         if (line.IndexOf("2-Point Polar Alignment", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                            line.IndexOf("AlignmentWorkflowController", StringComparison.OrdinalIgnoreCase) >= 0) {
+                                            line.IndexOf("AlignmentWorkflowController", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                            line.IndexOf("2PPA", StringComparison.OrdinalIgnoreCase) >= 0) {
                                             sourcePlugin = "2PPA";
                                         } else if (line.IndexOf("PolarAlignment", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                                    line.IndexOf("Three Point Polar Alignment", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -448,6 +441,61 @@ namespace NirZonshine.NINA.HorizonStudio.ViewModels.Commands {
                 _vm.Log($"[Error] Failed to apply polar alignment sync: {ex.Message}");
                 global::NINA.Core.Utility.Notification.Notification.ShowError($"Failed to apply polar sync: {ex.Message}");
             }
+        }
+
+        private static readonly Regex decPattern = new Regex(@"Calculated Alignment Errors:.*Alt:\s*(?<alt>[-+]?\d+\.?\d*)\'\s*,\s*Az:\s*(?<az>[-+]?\d+\.?\d*)\'", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex dmsPattern = new Regex(@"Calculated Alignment Errors:.*Alt\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?\s*(?<altMin>\d+)\'\s*(?<altSec>\d+)?\""\s*,\s*Az\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?\s*(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex tppaPattern = new Regex(@"Calculated alignment error\s*-\s*Altitude:\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?\s*(?<altMin>\d+)\'\s*(?<altSec>\d+)?\"".*Azimuth:\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?\s*(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex tppaStandardPattern = new Regex(@"Calculated Error:\s*Az:\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""\s*,\s*Alt:\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?(?<altMin>\d+)\'\s*(?<altSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex tppaAltFirstPattern = new Regex(@"Calculated Error:\s*Alt:\s*(?<altSign>[-+])?(?:(?<altDeg>\d+)[^0-9\'-]*)?(?<altMin>\d+)\'\s*(?<altSec>\d+)?\""\s*,\s*Az:\s*(?<azSign>[-+])?(?:(?<azDeg>\d+)[^0-9\'-]*)?(?<azMin>\d+)\'\s*(?<azSec>\d+)?\""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex AltSmartRegex = new Regex(
+            @"\b(?:Alt|Altitude)\b\s*:?\s*(?<sign>[-+])?\s*(?:(?<deg>\d+)\s*[\u00b0degd*]\s*)?(?:(?<min>\d+(?:[\.,]\d+)?)\s*[\'m\u2019\u2032]?(?:arcmin)?\s*)?(?:(?<sec>\d+(?:[\.,]\d+)?)\s*[\""s\u201d\u2033]?)?",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex AzSmartRegex = new Regex(
+            @"\b(?:Az|Azimuth)\b\s*:?\s*(?<sign>[-+])?\s*(?:(?<deg>\d+)\s*[\u00b0degd*]\s*)?(?:(?<min>\d+(?:[\.,]\d+)?)\s*[\'m\u2019\u2032]?(?:arcmin)?\s*)?(?:(?<sec>\d+(?:[\.,]\d+)?)\s*[\""s\u201d\u2033]?)?",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        public static bool TryParsePolarLogLine(string line, out double altArcmin, out double azArcmin) {
+            altArcmin = 0.0;
+            azArcmin = 0.0;
+
+            if (string.IsNullOrWhiteSpace(line)) return false;
+
+            if (line.IndexOf("Calculated Alignment Errors", StringComparison.OrdinalIgnoreCase) < 0 &&
+                line.IndexOf("Calculated alignment error", StringComparison.OrdinalIgnoreCase) < 0 &&
+                line.IndexOf("Calculated Error", StringComparison.OrdinalIgnoreCase) < 0 &&
+                line.IndexOf("Polar Alignment Error", StringComparison.OrdinalIgnoreCase) < 0) {
+                return false;
+            }
+
+            bool altFound = TryParseAngleComponent(line, AltSmartRegex, out altArcmin);
+            bool azFound = TryParseAngleComponent(line, AzSmartRegex, out azArcmin);
+
+            return altFound && azFound;
+        }
+
+        private static bool TryParseAngleComponent(string line, Regex regex, out double arcmin) {
+            arcmin = 0.0;
+            var match = regex.Match(line);
+            if (!match.Success) return false;
+
+            bool hasDeg = match.Groups["deg"].Success;
+            bool hasMin = match.Groups["min"].Success;
+            bool hasSec = match.Groups["sec"].Success;
+
+            if (!hasDeg && !hasMin && !hasSec) return false;
+
+            double deg = hasDeg ? double.Parse(match.Groups["deg"].Value, CultureInfo.InvariantCulture) : 0.0;
+            double min = hasMin ? double.Parse(match.Groups["min"].Value.Replace(',', '.'), CultureInfo.InvariantCulture) : 0.0;
+            double sec = hasSec ? double.Parse(match.Groups["sec"].Value.Replace(',', '.'), CultureInfo.InvariantCulture) : 0.0;
+
+            arcmin = (deg * 60.0) + min + (sec / 60.0);
+            if (match.Groups["sign"].Value == "-") {
+                arcmin = -arcmin;
+            }
+            return true;
         }
 
         private class PolarLogMatch {
