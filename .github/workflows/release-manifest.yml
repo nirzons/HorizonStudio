@@ -1,0 +1,103 @@
+name: Release & Manifest Generation
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '8.0.x'
+
+    - name: Restore Dependencies
+      run: dotnet restore
+
+    - name: Build in Release Mode
+      run: dotnet build -c Release --no-restore
+
+    - name: Package Plugin DLL and Assets to ZIP
+      shell: pwsh
+      run: |
+        $version = "${{ github.ref_name }}".TrimStart('v')
+        $zipName = "HorizonStudio-$version.zip"
+        Compress-Archive -Path "bin/Release/net8.0-windows/NirZonshine.NINA.HorizonStudio.*", "bin/Release/net8.0-windows/FlashCap*.dll" -DestinationPath "bin/Release/net8.0-windows/$zipName" -Force
+        echo "ZIP_NAME=$zipName" >> $env:GITHUB_ENV
+
+    - name: Compute Checksum
+      id: checksum
+      shell: pwsh
+      run: |
+        $zipPath = "bin/Release/net8.0-windows/${{ env.ZIP_NAME }}"
+        $hash = (Get-FileHash -Algorithm SHA256 $zipPath).Hash.ToUpper()
+        echo "HASH=$hash" >> $env:GITHUB_OUTPUT
+        echo "Checksum computed: $hash"
+
+    - name: Generate N.I.N.A. Manifest
+      shell: pwsh
+      run: |
+        $version = "${{ github.ref_name }}".TrimStart('v')
+        $checksum = "${{ steps.checksum.outputs.HASH }}"
+        
+        $manifest = @{
+            "Name" = "Horizon Studio"
+            "Identifier" = "ef99cb7e-3c22-491c-b26a-54315222bf9b"
+            "Author" = "Nir Zonshine"
+            "License" = "MIT"
+            "LicenseURL" = "https://opensource.org/licenses/MIT"
+            "Homepage" = "https://github.com/nirzons/HorizonStudio"
+            "Repository" = "https://github.com/nirzons/HorizonStudio"
+            "ChangelogURL" = "https://github.com/nirzons/HorizonStudio/blob/master/README.md"
+            "Tags" = @("Horizon", "Mount", "Webcam", "Safety", "Telescope")
+            "Version" = @{
+                "Major" = [int]($version.Split('.')[0])
+                "Minor" = [int]($version.Split('.')[1])
+                "Patch" = [int]($version.Split('.')[2])
+                "Build" = [int]($version.Split('.')[3])
+            }
+            "MinimumApplicationVersion" = @{
+                "Major" = 3
+                "Minor" = 1
+                "Patch" = 0
+                "Build" = 0
+            }
+            "Installer" = @{
+                "URL" = "https://github.com/nirzons/HorizonStudio/releases/download/${{ github.ref_name }}/${{ env.ZIP_NAME }}"
+                "Type" = "ARCHIVE"
+                "Checksum" = $checksum
+                "ChecksumType" = "SHA256"
+            }
+            "Descriptions" = @{
+                "ShortDescription" = "Trace local horizon profiles in daylight using live camera guides to prevent telescope slews into obstructions."
+                "LongDescription" = "A professional-grade visual horizon mapping tool for N.I.N.A. featuring live webcam overlay, counter-rotation, Alt-Az jogging, 3D tilt calibration, and polar alignment sync."
+            }
+        }
+        
+        # Format JSON beautifully
+        $manifestJson = $manifest | ConvertTo-Json -Depth 10
+        New-Item -ItemType Directory -Force -Path "build_artifacts"
+        $manifestJson | Out-File -FilePath "build_artifacts/manifest.json" -Encoding utf8
+        echo "Manifest generated successfully!"
+
+    - name: Create GitHub Release
+      id: create_release
+      uses: softprops/action-gh-release@v2
+      with:
+        files: |
+          bin/Release/net8.0-windows/${{ env.ZIP_NAME }}
+        name: Release ${{ github.ref_name }}
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
